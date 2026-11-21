@@ -1,4 +1,4 @@
-import { openExternal, openItem, updateConfig } from '#preload';
+import { openExternal, openItem, stopPeriodicScraping, updateConfig } from '#preload';
 import { autorun, makeAutoObservable, toJS } from 'mobx';
 import { createContext, useContext } from 'react';
 import accountMetadata, { exporterUIHandlers } from '../accountMetadata';
@@ -75,7 +75,7 @@ export class ConfigStore {
   nextAutomaticScrapeDate?: Date | null;
 
   // TODO: move this to a separate store
-  accountScrapingData: Map<CompanyTypes | OutputVendorName, AccountScrapingData>;
+  accountScrapingData: Map<string, AccountScrapingData>;
   constructor() {
     this.config = {} as Config;
     this.accountScrapingData = new Map();
@@ -94,7 +94,7 @@ export class ConfigStore {
     if (!this.config) return [];
     return this.config.scraping.accountsToScrape.map(({ id, key, active, loginFields }) => {
       return {
-        ...createAccountObject(id, key, AccountType.IMPORTER, !!active, this.accountScrapingData.get(key)),
+        ...createAccountObject(id, key, AccountType.IMPORTER, !!active, this.accountScrapingData.get(id)),
         loginFields,
       };
     });
@@ -161,9 +161,10 @@ export class ConfigStore {
         this.updateChromeDownloadPercent((budgetTrackingEvent as DownloadChromeEvent)?.percent);
       }
       if (eventName === 'IMPORT_PROCESS_START') {
+        this.accountScrapingData = new Map();
         this.nextAutomaticScrapeDate = (budgetTrackingEvent as ImportStartEvent).nextAutomaticScrapeDate;
       }
-      const accountId = budgetTrackingEvent.vendorId;
+      const accountId = budgetTrackingEvent.accountId ?? budgetTrackingEvent.vendorId;
       if (accountId) {
         if (!this.accountScrapingData.has(accountId)) {
           this.accountScrapingData.set(accountId, {
@@ -242,14 +243,20 @@ export class ConfigStore {
     this.config.scraping.maxConcurrency = maxConcurrency;
   }
 
+  async setSameProviderDelaySeconds(sameProviderDelaySeconds?: number) {
+    this.config.scraping.sameProviderDelaySeconds = sameProviderDelaySeconds;
+  }
+
   async setChromiumPath(chromiumPath?: string) {
     this.config.scraping.chromiumPath = chromiumPath;
   }
 
   setPeriodicScrapingIntervalHours(interval?: number) {
-    this.config.scraping.periodicScrapingIntervalHours = interval;
-    if (!interval || interval <= 0) {
+    const validInterval = interval && !Number.isNaN(interval) && interval > 0 ? interval : undefined;
+    this.config.scraping.periodicScrapingIntervalHours = validInterval;
+    if (!validInterval) {
       this.nextAutomaticScrapeDate = null;
+      stopPeriodicScraping?.();
     }
   }
 }

@@ -28,6 +28,8 @@ export interface Config {
     accountsToScrape: AccountToScrapeConfig[];
     chromiumPath?: string;
     maxConcurrency?: number;
+    periodicScrapingIntervalHours?: number;
+    sameProviderDelaySeconds?: number;
   };
 }
 
@@ -119,6 +121,8 @@ export interface BudgetTrackingEvent {
   message: string;
 
   vendorId?: CompanyTypes | OutputVendorName;
+
+  accountId?: string;
 
   accountStatus?: AccountStatus;
 
@@ -231,6 +235,8 @@ export interface Config {
     chromiumPath?: string;
     maxConcurrency?: number;
     timeout: number;
+    periodicScrapingIntervalHours?: number;
+    sameProviderDelaySeconds?: number;
   };
   useReactUI?: boolean;
 }
